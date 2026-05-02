@@ -1,0 +1,58 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  jackson:
+    time-zone: Asia/Kolkata
+    date-format: yyyy-MM-dd HH:mm:ss
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5433/smartcourier_auth}
+    username: ${AUTH_DB_USERNAME:postgres}
+    password: ${AUTH_DB_PASSWORD:root}
+    hikari:
+      connection-init-sql: SET TIME ZONE 'Asia/Kolkata'
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: Asia/Kolkata
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2}
+    expiration-ms: 86400000
+
+app:
+  internal-token: ${INTERNAL_SERVICE_TOKEN:smartcourier-internal}
+
+management:
+  tracing:
+    sampling:
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:1.0}
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    dateformat: "yyyy-MM-dd HH:mm:ss.SSSXXX"
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

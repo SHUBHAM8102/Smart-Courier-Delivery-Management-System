@@ -1,0 +1,4 @@
+com\smartcourier\gateway\ApiGatewayApplication.class
+com\smartcourier\gateway\config\OpenApiConfig.class
+com\smartcourier\gateway\security\JwtService.class
+com\smartcourier\gateway\security\JwtAuthenticationFilter.class

@@ -1,0 +1,139 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  jackson:
+    time-zone: Asia/Kolkata
+    date-format: yyyy-MM-dd HH:mm:ss
+  cloud:
+    gateway:
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns:
+              - "http://localhost:*"
+              - "http://127.0.0.1:*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            exposedHeaders:
+              - Authorization
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: auth-service-docs
+          uri: lb://auth-service
+          predicates:
+            - Path=/v3/api-docs/auth
+          filters:
+            - RewritePath=/v3/api-docs/auth, /v3/api-docs
+        - id: delivery-service-docs
+          uri: lb://delivery-service
+          predicates:
+            - Path=/v3/api-docs/delivery
+          filters:
+            - RewritePath=/v3/api-docs/delivery, /v3/api-docs
+        - id: tracking-service-docs
+          uri: lb://tracking-service
+          predicates:
+            - Path=/v3/api-docs/tracking
+          filters:
+            - RewritePath=/v3/api-docs/tracking, /v3/api-docs
+        - id: admin-service-docs
+          uri: lb://admin-service
+          predicates:
+            - Path=/v3/api-docs/admin
+          filters:
+            - RewritePath=/v3/api-docs/admin, /v3/api-docs
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/gateway/auth,/gateway/auth/**
+          filters:
+            - RewritePath=/gateway/auth(?<segment>/?.*), /api/auth${segment}
+        - id: auth-service-api
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth,/api/auth/**
+        - id: delivery-service
+          uri: lb://delivery-service
+          predicates:
+            - Path=/gateway/deliveries,/gateway/deliveries/**
+          filters:
+            - RewritePath=/gateway/deliveries(?<segment>/?.*), /api/deliveries${segment}
+        - id: delivery-service-api
+          uri: lb://delivery-service
+          predicates:
+            - Path=/api/deliveries,/api/deliveries/**
+        - id: tracking-service
+          uri: lb://tracking-service
+          predicates:
+            - Path=/gateway/tracking,/gateway/tracking/**
+          filters:
+            - RewritePath=/gateway/tracking(?<segment>/?.*), /api/tracking${segment}
+        - id: tracking-service-api
+          uri: lb://tracking-service
+          predicates:
+            - Path=/api/tracking,/api/tracking/**
+        - id: admin-service
+          uri: lb://admin-service
+          predicates:
+            - Path=/gateway/admin,/gateway/admin/**
+          filters:
+            - RewritePath=/gateway/admin(?<segment>/?.*), /api/admin${segment}
+        - id: admin-service-api
+          uri: lb://admin-service
+          predicates:
+            - Path=/api/admin,/api/admin/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls-primary-name: API Gateway
+    urls:
+      - name: API Gateway
+        url: /v3/api-docs
+      - name: Auth Service
+        url: /v3/api-docs/auth
+      - name: Delivery Service
+        url: /v3/api-docs/delivery
+      - name: Tracking Service
+        url: /v3/api-docs/tracking
+      - name: Admin Service
+        url: /v3/api-docs/admin
+
+management:
+  tracing:
+    sampling:
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:1.0}
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+logging:
+  pattern:
+    dateformat: "yyyy-MM-dd HH:mm:ss.SSSXXX"
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

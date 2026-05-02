@@ -1,0 +1,206 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: smartcourier-postgres
+    command: ["postgres", "-c", "timezone=Asia/Kolkata"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      TZ: Asia/Kolkata
+      PGTZ: Asia/Kolkata
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d
+
+  pgadmin:
+    image: dpage/pgadmin4:8.12
+    container_name: smartcourier-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@smartcourier.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: smartcourier-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: smartcourier-zipkin
+    ports:
+      - "9411:9411"
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: smartcourier-sonarqube
+    depends_on:
+      - postgres
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://postgres:5432/sonarqube
+      SONAR_JDBC_USERNAME: sonarqube
+      SONAR_JDBC_PASSWORD: sonarqube
+    ports:
+      - "9000:9000"
+
+  eureka-server:
+    build:
+      context: ./backend
+      dockerfile: eureka-server/Dockerfile
+    container_name: smartcourier-eureka
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      - zipkin
+    ports:
+      - "8761:8761"
+
+  auth-service:
+    build:
+      context: ./backend
+      dockerfile: auth-service/Dockerfile
+    container_name: smartcourier-auth
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      AUTH_DB_URL: jdbc:postgresql://postgres:5432/smartcourier_auth
+      AUTH_DB_USERNAME: postgres
+      AUTH_DB_PASSWORD: root
+      JWT_SECRET: V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2
+      INTERNAL_SERVICE_TOKEN: smartcourier-internal
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      - postgres
+      - eureka-server
+      - zipkin
+    ports:
+      - "8081:8081"
+
+  delivery-service:
+    build:
+      context: ./backend
+      dockerfile: delivery-service/Dockerfile
+    container_name: smartcourier-delivery
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      DELIVERY_DB_URL: jdbc:postgresql://postgres:5432/smartcourier_delivery
+      DELIVERY_DB_USERNAME: postgres
+      DELIVERY_DB_PASSWORD: root
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      JWT_SECRET: V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2
+      INTERNAL_SERVICE_TOKEN: smartcourier-internal
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      - postgres
+      - rabbitmq
+      - eureka-server
+      - zipkin
+    ports:
+      - "8082:8082"
+
+  tracking-service:
+    build:
+      context: ./backend
+      dockerfile: tracking-service/Dockerfile
+    container_name: smartcourier-tracking
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      TRACKING_DB_URL: jdbc:postgresql://postgres:5432/smartcourier_tracking
+      TRACKING_DB_USERNAME: postgres
+      TRACKING_DB_PASSWORD: root
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      JWT_SECRET: V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACKING_UPLOAD_DIR: /app/uploads
+    depends_on:
+      - postgres
+      - rabbitmq
+      - eureka-server
+      - zipkin
+    volumes:
+      - ./uploads/tracking-service:/app/uploads
+    ports:
+      - "8083:8083"
+
+  admin-service:
+    build:
+      context: ./backend
+      dockerfile: admin-service/Dockerfile
+    container_name: smartcourier-admin
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      ADMIN_DB_URL: jdbc:postgresql://postgres:5432/smartcourier_admin
+      ADMIN_DB_USERNAME: postgres
+      ADMIN_DB_PASSWORD: root
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      JWT_SECRET: V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2
+      INTERNAL_SERVICE_TOKEN: smartcourier-internal
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      - postgres
+      - rabbitmq
+      - eureka-server
+      - zipkin
+    ports:
+      - "8084:8084"
+
+  api-gateway:
+    build:
+      context: ./backend
+      dockerfile: api-gateway/Dockerfile
+    container_name: smartcourier-gateway
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      JWT_SECRET: V2VsY29tZVRvU21hcnRDb3VyaWVyU2VjdXJlSldUU2VjcmV0S2V5MTIzNDU2
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      - eureka-server
+      - auth-service
+      - delivery-service
+      - tracking-service
+      - admin-service
+      - zipkin
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: smartcourier-frontend
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080/gateway
+    depends_on:
+      - api-gateway
+    ports:
+      - "5173:80"
+
+volumes:
+  postgres_data:
